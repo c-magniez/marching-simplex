@@ -1,0 +1,65 @@
+#include "MarchingCommon.cginc"
+
+#pragma kernel MarchingTetrahedronsCS
+
+static const int3 tetrahedronsCornerOffset[24] =
+{
+    int3(0, 0, 0), int3(0, 1, 0), int3(1, 1, 0), int3(1, 1, 1),
+    int3(0, 0, 0), int3(1, 1, 0), int3(1, 0, 0), int3(1, 1, 1),
+    int3(0, 0, 0), int3(1, 0, 0), int3(1, 0, 1), int3(1, 1, 1),
+    int3(0, 0, 0), int3(1, 0, 1), int3(0, 0, 1), int3(1, 1, 1),
+    int3(0, 0, 0), int3(0, 0, 1), int3(0, 1, 1), int3(1, 1, 1),
+    int3(0, 0, 0), int3(0, 1, 1), int3(0, 1, 0), int3(1, 1, 1)
+};
+
+AppendStructuredBuffer<Triangle> triangleBuffer;
+RWStructuredBuffer<float4> pointsBuffer;
+
+int3 voxelDimensions;
+int3 pointsDimensions;
+float isoLevel;
+
+int pointsIndex(int3 coords)
+{
+    return index(coords, pointsDimensions);
+}
+
+[numthreads(numThreads, numThreads, numThreads)]
+void MarchingTetrahedronsCS(uint3 uid : SV_DispatchThreadID)
+{
+    int3 id = int3(uid.x, uid.y, uid.z / 6);
+    if (id.x < 0 || id.x >= voxelDimensions.x || id.y < 0 || id.y >= voxelDimensions.y || id.z < 0 || id.z >= voxelDimensions.z)
+        return;
+    
+    int tetraType = int(uid.z % 6);
+        
+    float4 tetrahedronCorners[4] =
+    {
+      pointsBuffer[pointsIndex(id + tetrahedronsCornerOffset[4 * tetraType + 0])],
+      pointsBuffer[pointsIndex(id + tetrahedronsCornerOffset[4 * tetraType + 1])],
+      pointsBuffer[pointsIndex(id + tetrahedronsCornerOffset[4 * tetraType + 2])],
+      pointsBuffer[pointsIndex(id + tetrahedronsCornerOffset[4 * tetraType + 3])]
+    };
+    
+    int tetrahedronIndex = 0;
+    for (int i = 0; i < 4; i++)
+        if (tetrahedronCorners[i].w < isoLevel)
+            tetrahedronIndex |= (1 << i);
+    
+    for (i = 0; tetraTriangulation[tetrahedronIndex][i] != -1; i += 3)
+    {
+        int a0 = tetraCornerIndexAFromEdge[tetraTriangulation[tetrahedronIndex][i]];
+        int b0 = tetraCornerIndexBFromEdge[tetraTriangulation[tetrahedronIndex][i]];
+        
+        int a1 = tetraCornerIndexAFromEdge[tetraTriangulation[tetrahedronIndex][i + 1]];
+        int b1 = tetraCornerIndexBFromEdge[tetraTriangulation[tetrahedronIndex][i + 1]];
+        
+        int a2 = tetraCornerIndexAFromEdge[tetraTriangulation[tetrahedronIndex][i + 2]];
+        int b2 = tetraCornerIndexBFromEdge[tetraTriangulation[tetrahedronIndex][i + 2]];
+        
+        triangleBuffer.Append(createTriangle(
+            interpolateVertex(tetrahedronCorners[a0], tetrahedronCorners[b0], isoLevel),
+            interpolateVertex(tetrahedronCorners[a1], tetrahedronCorners[b1], isoLevel),
+            interpolateVertex(tetrahedronCorners[a2], tetrahedronCorners[b2], isoLevel)));
+    }
+}
