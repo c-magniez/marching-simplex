@@ -31,6 +31,8 @@ It was created with 6000.1.5f1 but any more recent version should work too.
 
 Thanks to [Cedric Zanni](https://members.loria.fr/CZanni/) and its obession with the [Tetragonal Disphenoid Honeycomb](https://en.wikipedia.org/wiki/Tetragonal_disphenoid_honeycomb).
 
+I used [Sebastian's Lague Unity Marching Cube Compute Shaders repository](https://github.com/SebLague/Marching-Cubes) as a starting point for this repository.
+
 Are included in the project, HLSL ports of the scalar field models under open licenses:
 - Model "Mike" from Inigo Quilez
 ```
